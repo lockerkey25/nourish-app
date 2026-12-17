@@ -66,7 +66,6 @@ export function CaptureScreen({ resident, meal, onAnalyzed, onManual, onBack }: 
       setAcknowledged(new Set());
       try {
         const result = await checkBeforeMeal(meal.id, small);
-        console.log('before-check result:', JSON.stringify(result));
         setBeforeCheck(result);
       } catch (e) {
         setError(`Before check failed: ${(e as Error).message}`);
