@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AnalyzeResponse, ConfirmResponse, Meal, Resident } from './src/api';
 import { CaptureScreen } from './src/screens/CaptureScreen';
@@ -12,6 +12,7 @@ import { ResidentsScreen } from './src/screens/ResidentsScreen';
 import { ReviewScreen } from './src/screens/ReviewScreen';
 import { colors } from './src/theme';
 import {
+  checkUnloggedMealsForNow,
   requestNotificationPermission,
   scheduleMealReminders,
 } from './src/notifications';
@@ -31,13 +32,23 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'residents' });
 
   useEffect(() => {
+    let allowed = false;
     requestNotificationPermission()
-      .then((granted) => {
-        if (granted) return scheduleMealReminders();
+      .then(async (granted) => {
+        allowed = granted;
+        if (!granted) return;
+        await scheduleMealReminders();
+        await checkUnloggedMealsForNow();
       })
       .catch(() => {
         // Notifications unavailable (e.g. Expo Go on newer SDKs) — ignore, app still works.
       });
+
+    // Staff leave the app open all day, so check again each time it comes back.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && allowed) checkUnloggedMealsForNow().catch(() => {});
+    });
+    return () => subscription.remove();
   }, []);
 
   return (
